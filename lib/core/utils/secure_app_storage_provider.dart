@@ -34,7 +34,12 @@ class SecureAppStorageProvider {
     resetOnError: false,
   );
   static const _iOSOptions = IOSOptions();
-  static const _macOSOptions = MacOsOptions();
+  // Use the standard macOS login keychain rather than the Data Protection
+  // Keychain (which requires a paid Apple Developer provisioning profile and
+  // fails with OSStatus -34018 on ad-hoc / local builds).
+  static const _macOSOptions = MacOsOptions(
+    usesDataProtectionKeychain: false,
+  );
 
   static const FlutterSecureStorage secureAppStorage = FlutterSecureStorage(
     iOptions: _iOSOptions,
