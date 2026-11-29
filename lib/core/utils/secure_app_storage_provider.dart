@@ -34,15 +34,18 @@ class SecureAppStorageProvider {
     resetOnError: false,
   );
   static const _iOSOptions = IOSOptions();
+  static const _macOSOptions = MacOsOptions();
 
   static const FlutterSecureStorage secureAppStorage = FlutterSecureStorage(
     iOptions: _iOSOptions,
     aOptions: _androidOptions,
+    mOptions: _macOSOptions,
   );
 
   final _secureStorage = const FlutterSecureStorage(
     aOptions: _androidOptions,
     iOptions: _iOSOptions,
+    mOptions: _macOSOptions,
   );
 
   Future<Uint8List> getHiveEncryptionKey() async {

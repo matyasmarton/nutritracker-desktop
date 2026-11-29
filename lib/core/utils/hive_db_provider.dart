@@ -125,6 +125,7 @@ class HiveDBProvider extends ChangeNotifier {
   bool _switching = false;
 
   String get activeProfileId => _activeProfileId;
+  String get activeBoxSuffix => _activeBoxSuffix;
 
   Box<ConfigDBO> get configBox => _requireBox(_configBox, configBoxName);
   Box<IntakeDBO> get intakeBox => _requireBox(_intakeBox, intakeBoxName);
@@ -298,6 +299,12 @@ class HiveDBProvider extends ChangeNotifier {
 
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) {
     return _openEncryptedBox<E>(boxNameFor(baseName, boxSuffix));
+  }
+
+  /// Opens an auxiliary encrypted box (used by the P2P sync engine) under the
+  /// same AES cipher as the rest of the local database.
+  Future<Box<E>> openAuxiliaryEncryptedBox<E>(String name) {
+    return _openEncryptedBox<E>(name);
   }
 
   /// Closes a box previously opened via [openScopedBox]. Callers that open a

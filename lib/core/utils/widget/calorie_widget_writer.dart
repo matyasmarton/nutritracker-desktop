@@ -32,6 +32,30 @@ abstract class CalorieWidgetStore {
   Future<void> relabel(S s);
 }
 
+/// No-op [CalorieWidgetStore] for desktop platforms (macOS, Linux, Windows)
+/// where `home_widget` has no native implementation.
+class NoopCalorieWidgetStore implements CalorieWidgetStore {
+  int _generation = 0;
+
+  @override
+  int get generation => _generation;
+
+  @override
+  Future<void> write(
+    CalorieWidgetSnapshot snapshot,
+    CalorieWidgetLabels labels, {
+    int? generation,
+  }) async {}
+
+  @override
+  Future<void> clear() async {
+    _generation++;
+  }
+
+  @override
+  Future<void> relabel(S s) async {}
+}
+
 /// Shared preferences on both platforms (an App Group on iOS). The iOS
 /// extension and the Android provider both read the same keys the app
 /// writes (`CalorieWidgetSnapshot.storageKey`).

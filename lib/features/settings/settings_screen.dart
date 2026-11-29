@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -565,17 +566,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     subtitle: S.of(context).settingsFoodSourcesSubtitle,
                     onTap: () => _openFoodSourcesScreen(context),
                   ),
+                  if (Platform.isAndroid || Platform.isIOS)
+                    SettingsTile(
+                      identifier: 'settings-health-sync',
+                      palette: palette,
+                      icon: Icons.favorite_rounded,
+                      // The platform's own product name, so the row reads as
+                      // the thing users already know ("Health Connect"), not
+                      // as a generic feature label.
+                      title: healthPlatformName,
+                      subtitle: S.of(context).settingsHealthSyncSubtitle,
+                      showChevron: true,
+                      onTap: () => _openHealthSyncScreen(context),
+                    ),
                   SettingsTile(
-                    identifier: 'settings-health-sync',
+                    identifier: 'settings-p2p-sync',
                     palette: palette,
-                    icon: Icons.favorite_rounded,
-                    // The platform's own product name, so the row reads as
-                    // the thing users already know ("Health Connect"), not
-                    // as a generic feature label.
-                    title: healthPlatformName,
-                    subtitle: S.of(context).settingsHealthSyncSubtitle,
+                    icon: Icons.sync_rounded,
+                    title: 'Device Sync (P2P)',
+                    subtitle: 'Sync directly between paired devices via Iroh',
                     showChevron: true,
-                    onTap: () => _openHealthSyncScreen(context),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(NavigationOptions.p2pSyncRoute),
                   ),
                   // Hidden with the rest of the AI features (#1518); the Show AI
                   // features switch under Display brings it back.

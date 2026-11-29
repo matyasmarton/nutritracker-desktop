@@ -1,0 +1,81 @@
+name: Build macOS & Android (Iroh P2P)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    name: Build macOS App & Run P2P Sync Tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.6'
+          cache: true
+
+      - name: Prepare env and generate code
+        run: |
+          cp .env.example .env
+          flutter config --enable-macos-desktop
+          flutter pub get
+          flutter gen-l10n
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Run live Iroh P2P sync tests
+        run: |
+          dart run iroh_quic:setup
+          flutter test test/features/sync/p2p_iroh_sync_test.dart
+
+      - name: Build macOS Release app
+        run: flutter build macos --release
+
+      - name: Archive macOS app bundle
+        run: |
+          cd build/macos/Build/Products/Release
+          ditto -c -k --sequesterRsrc --keepParent OpenNutriTracker.app "$GITHUB_WORKSPACE/OpenNutriTracker-macOS.zip"
+
+      - name: Upload macOS app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenNutriTracker-macOS
+          path: OpenNutriTracker-macOS.zip
+
+  build-android:
+    name: Build Android arm64 APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.6'
+          cache: true
+
+      - name: Prepare env and generate code
+        run: |
+          cp .env.example .env
+          flutter pub get
+          flutter gen-l10n
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Android arm64 develop debug APK
+        run: flutter build apk --debug --flavor develop --target-platform android-arm64
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenNutriTracker-Android-arm64
+          path: build/app/outputs/flutter-apk/app-develop-debug.apk

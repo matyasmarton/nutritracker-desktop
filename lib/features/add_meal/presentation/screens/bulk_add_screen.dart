@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:auto_size_text/auto_size_text.dart';
@@ -1650,7 +1651,10 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
 
     final XFile? picked;
     try {
-      picked = await ImagePicker().pickImage(source: ImageSource.camera);
+      final source = (Platform.isAndroid || Platform.isIOS)
+          ? ImageSource.camera
+          : ImageSource.gallery;
+      picked = await ImagePicker().pickImage(source: source);
     } catch (e, stackTrace) {
       _log.warning('Opening the meal photo camera failed', e, stackTrace);
       if (!mounted) return;

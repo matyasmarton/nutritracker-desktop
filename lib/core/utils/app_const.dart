@@ -5,6 +5,9 @@ class AppConst {
   static const userAgentAppName = "OpenNutriTracker";
   static const platformNameAndroid = "Android";
   static const platformNameIOS = "iOS";
+  static const platformNameMacOS = "macOS";
+  static const platformNameLinux = "Linux";
+  static const platformNameWindows = "Windows";
   static const reportErrorEmail = "opennutritracker-dev@pm.me";
   static const sourceCodeUrl =
       "https://github.com/simonoppowa/OpenNutriTracker";
@@ -32,6 +35,12 @@ class AppConst {
       return platformNameAndroid;
     } else if (Platform.isIOS) {
       return platformNameIOS;
+    } else if (Platform.isMacOS) {
+      return platformNameMacOS;
+    } else if (Platform.isLinux) {
+      return platformNameLinux;
+    } else if (Platform.isWindows) {
+      return platformNameWindows;
     } else {
       return "";
     }

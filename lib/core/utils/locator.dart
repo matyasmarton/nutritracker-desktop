@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
@@ -144,6 +146,7 @@ import 'package:opennutritracker/features/settings/presentation/bloc/export_impo
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/data/tip_store.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
+import 'package:opennutritracker/features/sync/data/p2p_sync_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 final locator = GetIt.instance;
@@ -233,11 +236,31 @@ Future<void> initLocator() async {
     ),
   );
 
-  // The iOS home-screen widget's App Group copy. One instance for Home,
-  // the language picker, delete-all and the profile switch, so they share
-  // the App Group it resolves once from the bundle id.
+  // The iOS/Android home-screen widget store. On desktop platforms where
+  // `home_widget` has no native plugin, fall back to a no-op store so writes
+  // never raise MissingPluginException.
   locator.registerLazySingleton<CalorieWidgetStore>(
-    HomeWidgetCalorieStore.new,
+    () => (Platform.isAndroid || Platform.isIOS)
+        ? HomeWidgetCalorieStore()
+        : NoopCalorieWidgetStore(),
+  );
+
+  // Pure peer-to-peer Iroh QUIC sync between paired devices.
+  locator.registerLazySingleton<P2PSyncService>(
+    () => P2PSyncService(
+      hiveDBProvider,
+      onRemoteDataApplied: () async {
+        await ensureTrackedDaysRepaired(
+          hiveDBProvider,
+          locator(),
+          currentGoals: _currentTrackedDayGoals,
+        );
+        if (await locator<UserDataSource>().hasUserData()) {
+          ProfileSwitchCoordinator.reloadTabBlocs();
+          locator<TrendsBloc>().add(const RefreshTrendsEvent());
+        }
+      },
+    ),
   );
 
   // Cache manager

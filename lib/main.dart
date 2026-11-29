@@ -53,6 +53,8 @@ import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cub
 import 'package:opennutritracker/features/settings/presentation/widgets/accent_colour_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
+import 'package:opennutritracker/features/sync/data/p2p_sync_service.dart';
+import 'package:opennutritracker/features/sync/presentation/p2p_sync_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -106,6 +108,10 @@ Future<void> _bootstrapApp() async {
   // Read once ahead of the add-food screen, so a user who hid the AI
   // features never sees the Snap meal tile appear for a frame (#1518).
   unawaited(locator<AiCredentialStorage>().isHidden());
+
+  // Start the embedded Iroh P2P sync endpoint non-blocking so startup is
+  // instant even offline, and catch up with the paired device in background.
+  unawaited(locator<P2PSyncService>().start());
 
   final isUserInitialized = await locator<UserDataSource>().hasUserData();
   final configRepo = locator<ConfigRepository>();
@@ -246,6 +252,15 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed &&
+        locator.isRegistered<P2PSyncService>()) {
+      locator<P2PSyncService>().onAppResumed();
+    }
   }
 
   /// Android delivers this when someone changes the app's language from
@@ -419,6 +434,7 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.fastingRoute: (context) => const FastingScreen(),
         NavigationOptions.manageProfilesRoute: (context) =>
             const ManageProfilesScreen(),
+        NavigationOptions.p2pSyncRoute: (context) => const P2PSyncScreen(),
       },
     );
   }

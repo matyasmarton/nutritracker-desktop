@@ -1,0 +1,244 @@
+import 'dart:convert';
+
+import 'package:equatable/equatable.dart';
+import 'package:opennutritracker/features/sync/domain/sync_clock.dart';
+
+/// Whether a sync mutation creates/updates a record or tombstones a deletion.
+enum SyncOpKind { upsert, delete }
+
+/// Canonical collection names replicated across paired peers.
+abstract final class SyncCollection {
+  // Global (shared across profiles)
+  static const profile = 'profile';
+  static const customMeal = 'custom_meal';
+  static const recipe = 'recipe';
+  static const activityTemplate = 'activity_template';
+  static const appConfig = 'app_config';
+
+  // Per-profile
+  static const intake = 'intake';
+  static const activity = 'activity';
+  static const trackedDay = 'tracked_day';
+  static const weight = 'weight';
+  static const water = 'water';
+  static const fasting = 'fasting';
+  static const favourite = 'favourite';
+  static const user = 'user';
+  static const profileConfig = 'profile_config';
+
+  static const globalProfileSuffix = '__global__';
+
+  static const globalCollections = <String>{
+    profile,
+    customMeal,
+    recipe,
+    activityTemplate,
+    appConfig,
+  };
+
+  static bool isGlobal(String collection) =>
+      globalCollections.contains(collection);
+}
+
+/// One atomic replicated mutation in the peer-to-peer op-log.
+class SyncOp extends Equatable {
+  final String originId;
+  final int seq;
+  final HlcTimestamp hlc;
+  final String profileSuffix;
+  final String collection;
+  final String entityId;
+  final SyncOpKind kind;
+  final Map<String, dynamic>? payload;
+  final List<String> imagePaths;
+
+  const SyncOp({
+    required this.originId,
+    required this.seq,
+    required this.hlc,
+    required this.profileSuffix,
+    required this.collection,
+    required this.entityId,
+    required this.kind,
+    this.payload,
+    this.imagePaths = const [],
+  });
+
+  String get entityKey => '$profileSuffix:$collection:$entityId';
+  String get logKey => '$originId:${seq.toString().padLeft(12, '0')}';
+
+  Map<String, dynamic> toJson() => {
+    'o': originId,
+    's': seq,
+    'h': hlc.toJson(),
+    'p': profileSuffix,
+    'c': collection,
+    'e': entityId,
+    'k': kind.name,
+    if (payload != null) 'd': payload,
+    if (imagePaths.isNotEmpty) 'i': imagePaths,
+  };
+
+  factory SyncOp.fromJson(Map<String, dynamic> json) {
+    final kindName = json['k'] as String;
+    return SyncOp(
+      originId: json['o'] as String,
+      seq: (json['s'] as num).toInt(),
+      hlc: HlcTimestamp.fromJson(Map<String, dynamic>.from(json['h'] as Map)),
+      profileSuffix: json['p'] as String,
+      collection: json['c'] as String,
+      entityId: json['e'] as String,
+      kind: SyncOpKind.values.byName(kindName),
+      payload: json['d'] == null
+          ? null
+          : Map<String, dynamic>.from(json['d'] as Map),
+      imagePaths: (json['i'] as List<dynamic>?)?.cast<String>() ?? const [],
+    );
+  }
+
+  String encodeJson() => jsonEncode(toJson());
+
+  static SyncOp decodeJson(String raw) =>
+      SyncOp.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+
+  @override
+  List<Object?> get props => [
+    originId,
+    seq,
+    hlc,
+    profileSuffix,
+    collection,
+    entityId,
+    kind,
+    imagePaths,
+  ];
+}
+
+/// Persisted metadata for the trusted paired peer device.
+class SyncPairedPeer extends Equatable {
+  final String endpointId;
+  final String name;
+  final String? lastAddrBase64;
+  final DateTime pairedAt;
+  final DateTime? lastSyncedAt;
+
+  const SyncPairedPeer({
+    required this.endpointId,
+    required this.name,
+    required this.pairedAt,
+    this.lastAddrBase64,
+    this.lastSyncedAt,
+  });
+
+  SyncPairedPeer copyWith({
+    String? name,
+    String? lastAddrBase64,
+    DateTime? lastSyncedAt,
+  }) => SyncPairedPeer(
+    endpointId: endpointId,
+    name: name ?? this.name,
+    lastAddrBase64: lastAddrBase64 ?? this.lastAddrBase64,
+    pairedAt: pairedAt,
+    lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'endpointId': endpointId,
+    'name': name,
+    if (lastAddrBase64 != null) 'lastAddrBase64': lastAddrBase64,
+    'pairedAt': pairedAt.toUtc().toIso8601String(),
+    if (lastSyncedAt != null)
+      'lastSyncedAt': lastSyncedAt!.toUtc().toIso8601String(),
+  };
+
+  factory SyncPairedPeer.fromJson(Map<String, dynamic> json) => SyncPairedPeer(
+    endpointId: json['endpointId'] as String,
+    name: (json['name'] as String?) ?? 'Paired device',
+    lastAddrBase64: json['lastAddrBase64'] as String?,
+    pairedAt: DateTime.parse(json['pairedAt'] as String),
+    lastSyncedAt: json['lastSyncedAt'] == null
+        ? null
+        : DateTime.parse(json['lastSyncedAt'] as String),
+  );
+
+  @override
+  List<Object?> get props => [
+    endpointId,
+    name,
+    lastAddrBase64,
+    pairedAt,
+    lastSyncedAt,
+  ];
+}
+
+/// One-time QR / text pairing invite generated by the listening device.
+class SyncPairingInvite extends Equatable {
+  static const scheme = 'ont-p2p';
+  static const host = 'pair';
+  static const currentVersion = 1;
+
+  final int version;
+  final String addrBase64;
+  final String token;
+  final String deviceName;
+  final DateTime expiresAt;
+
+  const SyncPairingInvite({
+    this.version = currentVersion,
+    required this.addrBase64,
+    required this.token,
+    required this.deviceName,
+    required this.expiresAt,
+  });
+
+  bool get isExpired => DateTime.now().toUtc().isAfter(expiresAt.toUtc());
+
+  String toUriString() => Uri(
+    scheme: scheme,
+    host: host,
+    queryParameters: {
+      'v': '$version',
+      'a': addrBase64,
+      't': token,
+      'n': deviceName,
+      'e': '${expiresAt.toUtc().millisecondsSinceEpoch}',
+    },
+  ).toString();
+
+  static SyncPairingInvite? tryParse(String raw) {
+    final trimmed = raw.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || uri.scheme != scheme || uri.host != host) {
+      return null;
+    }
+    final v = int.tryParse(uri.queryParameters['v'] ?? '');
+    final addr = uri.queryParameters['a'];
+    final token = uri.queryParameters['t'];
+    final name = uri.queryParameters['n'];
+    final expMs = int.tryParse(uri.queryParameters['e'] ?? '');
+    if (v != currentVersion ||
+        addr == null ||
+        addr.isEmpty ||
+        token == null ||
+        token.isEmpty ||
+        expMs == null) {
+      return null;
+    }
+    return SyncPairingInvite(
+      version: v!,
+      addrBase64: addr,
+      token: token,
+      deviceName: (name == null || name.isEmpty) ? 'OpenNutriTracker' : name,
+      expiresAt: DateTime.fromMillisecondsSinceEpoch(expMs, isUtc: true),
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    version,
+    addrBase64,
+    token,
+    deviceName,
+    expiresAt,
+  ];
+}

@@ -102,6 +102,11 @@ dependencies:
   # (Android SpeechRecognizer / iOS SFSpeech); no audio is sent by the app.
   speech_to_text: ^7.5.0
 
+  # Pure peer-to-peer QUIC sync between paired devices (Android <-> macOS)
+  # with built-in NAT hole-punching, DNS/Pkarr discovery, and relay fallback.
+  iroh_flutter: ^1.5.0
+  crypto: ^3.0.6
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

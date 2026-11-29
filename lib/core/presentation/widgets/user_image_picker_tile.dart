@@ -162,14 +162,15 @@ class UserImagePickerTile extends StatelessWidget {
         return SafeArea(
           child: Wrap(
             children: [
-              ListTile(
-                leading: const Icon(Icons.photo_camera_rounded),
-                title: Text(strings.takePhoto),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  onTakePhoto();
-                },
-              ),
+              if (Platform.isAndroid || Platform.isIOS)
+                ListTile(
+                  leading: const Icon(Icons.photo_camera_rounded),
+                  title: Text(strings.takePhoto),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    onTakePhoto();
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.photo_library_rounded),
                 title: Text(strings.pickFromGallery),
